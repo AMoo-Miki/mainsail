@@ -44,6 +44,18 @@
                     </v-col>
                 </v-row>
                 <v-row>
+                    <v-col cols="12">
+                        <v-text-field
+                            v-model.trim="filamentVendor"
+                            :label="$t('Panels.MmuPanel.GateMapDialog.Vendor')"
+                            :disabled="disableFilamentFields"
+                            outlined
+                            dense
+                            clearable
+                            hide-details />
+                    </v-col>
+                </v-row>
+                <v-row>
                     <v-col cols="6">
                         <v-text-field
                             v-model.trim="filamentMaterial"
@@ -290,6 +302,16 @@ export default class MmuEditGateMapDialogGateDetails extends Mixins(BaseMixin, M
         const value = String(newName ?? 'Unknown').replace(/["']/g, '')
 
         this.debounceSetMmuGateMap('name', value)
+    }
+
+    get filamentVendor() {
+        return this.mmu?.gate_vendor?.[this.selectedGate] ?? ''
+    }
+
+    set filamentVendor(newVendor: unknown) {
+        const value = String(newVendor ?? '').replace(/["']/g, '')
+
+        this.debounceSetMmuGateMap('vendor', value)
     }
 
     get filamentMaterial() {
