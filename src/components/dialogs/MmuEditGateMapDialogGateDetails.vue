@@ -209,6 +209,7 @@ export default class MmuEditGateMapDialogGateDetails extends Mixins(BaseMixin, M
     @Prop({ required: true }) readonly selectedGate!: number
 
     useSpoolman = false
+    gateMapWriteTimers: Record<string, ReturnType<typeof setTimeout>> = {}
     showSpoolmanSpoolChooserDialog = false
 
     @Watch('selectedGate', { immediate: true })
@@ -269,12 +270,13 @@ export default class MmuEditGateMapDialogGateDetails extends Mixins(BaseMixin, M
         const spool = this.spoolmanSpools.find((spool: ServerSpoolmanStateSpool) => spool.id === spool_id)
         if (!spool) return
 
-        const name = String(spool?.filament?.name ?? this.$t('Panels.MmuPanel.Unknown')).replace(/["']/g, '')
-        const material = String(spool?.filament?.material ?? this.$t('Panels.MmuPanel.Unknown')).replace(/["']/g, '')
+        const name = this.gateMapText(spool?.filament?.name ?? this.$t('Panels.MmuPanel.Unknown'))
+        const material = this.gateMapText(spool?.filament?.material ?? this.$t('Panels.MmuPanel.Unknown'))
+        const vendor = this.gateMapText(spool?.filament?.vendor?.name ?? '')
         const color = this.formColorString(spool?.filament?.color_hex).slice(1)
         const temperature = spool?.filament?.settings_extruder_temp ?? -1
 
-        const gcode = `MMU_GATE_MAP GATE=${this.selectedGate} SPOOLID=${spool_id} NAME="${name}" MATERIAL="${material}" COLOR="${color}" TEMP=${temperature} QUIET=1`
+        const gcode = `MMU_GATE_MAP GATE=${this.selectedGate} SPOOLID=${spool_id} NAME="${name}" MATERIAL="${material}" VENDOR="${vendor}" COLOR="${color}" TEMP=${temperature} QUIET=1`
         this.doSend(gcode)
     }
 
@@ -299,7 +301,7 @@ export default class MmuEditGateMapDialogGateDetails extends Mixins(BaseMixin, M
     }
 
     set filamentName(newName: unknown) {
-        const value = String(newName ?? 'Unknown').replace(/["']/g, '')
+        const value = this.gateMapText(newName ?? 'Unknown')
 
         this.debounceSetMmuGateMap('name', value)
     }
@@ -309,7 +311,7 @@ export default class MmuEditGateMapDialogGateDetails extends Mixins(BaseMixin, M
     }
 
     set filamentVendor(newVendor: unknown) {
-        const value = String(newVendor ?? '').replace(/["']/g, '')
+        const value = this.gateMapText(newVendor ?? '')
 
         this.debounceSetMmuGateMap('vendor', value)
     }
@@ -319,7 +321,7 @@ export default class MmuEditGateMapDialogGateDetails extends Mixins(BaseMixin, M
     }
 
     set filamentMaterial(newValue: unknown) {
-        const value = String(newValue ?? 'Unknown').replace(/["']/g, '')
+        const value = this.gateMapText(newValue ?? 'Unknown')
         this.debounceSetMmuGateMap('material', value)
     }
 
@@ -469,19 +471,31 @@ export default class MmuEditGateMapDialogGateDetails extends Mixins(BaseMixin, M
         this.setMmuGateMap('spoolid', -1)
     }
 
-    setMmuGateMap(attribute: string, value: string | number) {
+    // Quotes would end the value early, and Klipper reads anything after # ; or * as a comment
+    gateMapText(value: unknown) {
+        return String(value).replace(/["'#;*\\]/g, '')
+    }
+
+    setMmuGateMap(attribute: string, value: string | number, gate = this.selectedGate) {
         let escapedValue = value
         if (typeof value === 'string' && value.includes(' ')) {
             escapedValue = `"${value}"`
         }
 
-        const gcode = `MMU_GATE_MAP GATE=${this.selectedGate} ${attribute.toUpperCase()}=${escapedValue} QUIET=1`
+        const gcode = `MMU_GATE_MAP GATE=${gate} ${attribute.toUpperCase()}=${escapedValue} QUIET=1`
         this.doSend(gcode)
     }
 
-    @Debounce(500)
+    // Each attribute waits on its own, for the gate it was typed on, so a quick edit to another
+    // field or a switch to another gate doesn't drop or misplace it
     debounceSetMmuGateMap(attribute: string, value: string | number) {
-        this.setMmuGateMap(attribute, value)
+        const gate = this.selectedGate
+        const key = `${gate}:${attribute}`
+        clearTimeout(this.gateMapWriteTimers[key])
+        this.gateMapWriteTimers[key] = setTimeout(() => {
+            delete this.gateMapWriteTimers[key]
+            this.setMmuGateMap(attribute, value, gate)
+        }, 500)
     }
 }
 </script>
