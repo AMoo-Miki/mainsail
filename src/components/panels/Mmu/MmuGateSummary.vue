@@ -104,7 +104,11 @@ export default class MmuGateSummary extends Mixins(BaseMixin, MmuMixin) {
     }
 
     get vendorText() {
-        return this.spoolmanSpool?.filament?.vendor?.name ?? this.$t('Panels.MmuPanel.Unknown')
+        const vendors = this.mmu?.gate_vendor ?? []
+
+        return (
+            this.spoolmanSpool?.filament?.vendor?.name || vendors[this.gateIndex] || this.$t('Panels.MmuPanel.Unknown')
+        )
     }
 
     get weightText() {

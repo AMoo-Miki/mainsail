@@ -40,6 +40,7 @@ export interface Mmu {
     gate_status: number[]
     gate_filament_name: string[]
     gate_material: string[]
+    gate_vendor?: string[]
     gate_color: string[]
     gate_temperature: number[]
     gate_spool_id: number[]
